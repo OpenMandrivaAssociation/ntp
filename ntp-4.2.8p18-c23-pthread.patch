@@ -1,0 +1,46 @@
+--- a/sntp/m4/openldap.m4	2023-05-31 12:31:38.000000000 +0200
++++ b/sntp/m4/openldap.m4	2026-12-03 02:03:54.996337459 +0100
+@@ -610,8 +610,7 @@
+ #define NULL (void*)0
+ #endif
+ 
+-static void *task(p)
+-	void *p;
++static void *task(void *p)
+ {
+ 	return (void *) (p == NULL);
+ }
+@@ -667,9 +666,7 @@
+ AC_DEFUN([OL_PTHREAD_TEST_PROGRAM], [
+ AC_LANG_SOURCE([OL_PTHREAD_TEST_INCLUDES
+ 
+-int main(argc, argv)
+-	int argc;
+-	char **argv;
++int main(int argc, char **argv)
+ {
+ OL_PTHREAD_TEST_FUNCTION
+ }
+--- a/sntp/m4/openldap-thread-check.m4	2023-05-31 12:31:39.000000000 +0200
++++ b/sntp/m4/openldap-thread-check.m4	2026-12-03 02:03:54.996433619 +0100
+@@ -330,8 +330,7 @@
+ 
+ static int fildes[2];
+ 
+-static void *task(p)
+-	void *p;
++static void *task(void *p)
+ {
+ 	int i;
+ 	struct timeval tv;
+@@ -355,9 +354,7 @@
+ 	exit(0); /* if we exit here, the select blocked the whole process */
+ }
+ 
+-int main(argc, argv)
+-	int argc;
+-	char **argv;
++int main(int argc, char **argv)
+ {
+ 	pthread_t t;
+ 
