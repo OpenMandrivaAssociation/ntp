@@ -145,7 +145,9 @@ autoreconf -fis
     --enable-linuxcaps \
     --with-ntpsnmpd
 
-%make CFLAGS="%{optflags}"
+# libopts configures with neither shared nor static, so the generated
+# driver is the false builtin. Drive the real implementation explicitly.
+%make CFLAGS="%{optflags}" LIBTOOL=slibtool
 %{__make} -C ntpstat-0.6 CFLAGS="%{optflags}"
 
 %install
@@ -153,7 +155,7 @@ install -d -m 755 %{buildroot}%{_mandir}/man1
 install -d -m 755 %{buildroot}%{_mandir}/man5
 install -d -m 755 %{buildroot}%{_mandir}/man8
 
-%makeinstall_std bindir=%{_sbindir}
+%makeinstall_std bindir=%{_sbindir} LIBTOOL=slibtool
 
 install -d -m 755 %{buildroot}%{_sysconfdir}
 install -m 644 %{SOURCE1} %{buildroot}%{_sysconfdir}/ntp.conf
