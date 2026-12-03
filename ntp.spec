@@ -140,14 +140,16 @@ sed -i 's|/var/db/ntp-kod|%{_localstatedir}/lib/ntp/sntp-kod|' sntp/*.{man.in,c}
 autoreconf -fis
 %serverbuild
 
+# Cooker's configure disables static libraries. ntp also disables shared
+# libraries, and slibtool then records that nothing should be built.
+# libopts is the static convenience library sntp links.
 %configure \
+    --enable-static \
     --with-crypto=openssl \
     --enable-linuxcaps \
     --with-ntpsnmpd
 
-# libopts configures with neither shared nor static, so the generated
-# driver is the false builtin. Drive the real implementation explicitly.
-%make CFLAGS="%{optflags}" LIBTOOL=slibtool
+%make CFLAGS="%{optflags}"
 %{__make} -C ntpstat-0.6 CFLAGS="%{optflags}"
 
 %install
@@ -155,7 +157,7 @@ install -d -m 755 %{buildroot}%{_mandir}/man1
 install -d -m 755 %{buildroot}%{_mandir}/man5
 install -d -m 755 %{buildroot}%{_mandir}/man8
 
-%makeinstall_std bindir=%{_sbindir} LIBTOOL=slibtool
+%makeinstall_std bindir=%{_sbindir}
 
 install -d -m 755 %{buildroot}%{_sysconfdir}
 install -m 644 %{SOURCE1} %{buildroot}%{_sysconfdir}/ntp.conf
