@@ -1,0 +1,126 @@
+diff -ruN a/include/l_stdlib.h b/include/l_stdlib.h
+--- a/include/l_stdlib.h	2020-06-23 11:17:30.000000000 +0200
++++ b/include/l_stdlib.h	2026-12-03 06:00:28.189141857 +0100
+@@ -222,7 +222,12 @@
+ #endif
+ 
+ #ifndef HAVE_MEMCHR
++# ifdef HAVE_STRING_H
++#  include <string.h>
++# endif
++# ifndef memchr
+ extern void *memchr(const void *s, int c, size_t n);
++# endif
+ #endif
+ 
+ #ifndef HAVE_STRNLEN
+diff -ruN a/ntpd/ntp_control.c b/ntpd/ntp_control.c
+--- a/ntpd/ntp_control.c	2024-05-07 13:21:15.000000000 +0200
++++ b/ntpd/ntp_control.c	2026-12-03 06:00:28.190819880 +0100
+@@ -3664,16 +3664,16 @@
+ 	}
+ 
+ 	MD5Init(&ctx);
+-	MD5Update(&ctx, salt, sizeof(salt));
+-	MD5Update(&ctx, &ts_i, sizeof(ts_i));
+-	MD5Update(&ctx, &ts_f, sizeof(ts_f));
++	MD5Update(&ctx, (const void *)salt, sizeof(salt));
++	MD5Update(&ctx, (const void *)&ts_i, sizeof(ts_i));
++	MD5Update(&ctx, (const void *)&ts_f, sizeof(ts_f));
+ 	if (IS_IPV4(addr)) {
+-		MD5Update(&ctx, &SOCK_ADDR4(addr), sizeof(SOCK_ADDR4(addr)));
++		MD5Update(&ctx, (const void *)&SOCK_ADDR4(addr), sizeof(SOCK_ADDR4(addr)));
+ 	} else {
+-		MD5Update(&ctx, &SOCK_ADDR6(addr), sizeof(SOCK_ADDR6(addr)));
++		MD5Update(&ctx, (const void *)&SOCK_ADDR6(addr), sizeof(SOCK_ADDR6(addr)));
+ 	}
+-	MD5Update(&ctx, &NSRCPORT(addr), sizeof(NSRCPORT(addr)));
+-	MD5Update(&ctx, salt, sizeof(salt));
++	MD5Update(&ctx, (const void *)&NSRCPORT(addr), sizeof(NSRCPORT(addr)));
++	MD5Update(&ctx, (const void *)salt, sizeof(salt));
+ 	MD5Final(d.digest, &ctx);
+ 
+ 	return d.extract;
+diff -ruN a/ntpd/ntp_crypto.c b/ntpd/ntp_crypto.c
+--- a/ntpd/ntp_crypto.c	2024-05-07 13:21:32.000000000 +0200
++++ b/ntpd/ntp_crypto.c	2026-12-03 06:00:28.192342884 +0100
+@@ -2032,9 +2032,9 @@
+ 	 * Also note that two-digit years less than 50 map to years greater than
+ 	 * 100. Dontcha love ASN.1? Better than MIL-188.
+ 	 */
+-	len = asn1time->length;
++	len = (size_t)ASN1_STRING_length(asn1time);
+ 	REQUIRE(len < sizeof(v));
+-	(void)strncpy(v, (char *)(asn1time->data), len);
++	(void)strncpy(v, (const char *)ASN1_STRING_get0_data(asn1time), len);
+ 	REQUIRE(len >= 13);
+ 	temp = strtoul(v+len-3, NULL, 10);
+ 	pjd->second = temp;
+@@ -3551,8 +3551,8 @@
+ 		 */
+ 		case NID_subject_key_identifier:
+ 			data = X509_EXTENSION_get_data(ext);
+-			ret->grpkey = BN_bin2bn(&data->data[2],
+-			    data->length - 2, NULL);
++			ret->grpkey = BN_bin2bn(ASN1_STRING_get0_data(data) + 2,
++			    ASN1_STRING_length(data) - 2, NULL);
+ 			/* fall through */
+ 		default:
+ 			DPRINTF(1, ("cert_parse: %s\n",
+diff -ruN a/ntpsnmpd/ntpSnmpSubagentObject.c b/ntpsnmpd/ntpSnmpSubagentObject.c
+--- a/ntpsnmpd/ntpSnmpSubagentObject.c	2011-04-05 09:05:47.000000000 +0200
++++ b/ntpsnmpd/ntpSnmpSubagentObject.c	2026-12-03 06:00:28.195259653 +0100
+@@ -534,6 +534,14 @@
+  * Initialize sub agent
+  */
+ 
++NTP_OID_DECL( ntpEntSoftwareName,		1, 1, 1, 0);
++NTP_OID_DECL( ntpEntSoftwareVersion,	1, 1, 2, 0);
++NTP_OID_DECL( ntpEntSoftwareVendor,	1, 1, 3, 0);
++NTP_OID_DECL( ntpEntSystemType,		1, 1, 4, 0);
++NTP_OID_DECL( ntpEntTimeResolution,	1, 1, 5, 0);
++NTP_OID_DECL( ntpEntTimePrecision,	1, 1, 6, 0);
++NTP_OID_DECL( ntpEntTimeDistance,		1, 1, 7, 0);
++
+ void
+ init_ntpSnmpSubagentObject(void)
+ {
+diff -ruN a/ntpsnmpd/ntpSnmpSubagentObject.h b/ntpsnmpd/ntpSnmpSubagentObject.h
+--- a/ntpsnmpd/ntpSnmpSubagentObject.h	2010-10-16 02:40:13.000000000 +0200
++++ b/ntpsnmpd/ntpSnmpSubagentObject.h	2026-12-03 06:00:28.193876208 +0100
+@@ -73,8 +73,19 @@
+ 			HANDLER_CAN_RWRITE));			\
+ }
+ 
++#define NTP_OID_DECL(oidname, w, x, y, z)			\
++	static oid oidname##_oid[] = { NTPV4_OID, w, x, y, z }
++
++/* Registration only. The oid array is declared at file scope so
++ * net-snmp's declaration-after-statement error does not fire. */
+ #define NTP_OID_RO(oidname, w, x, y, z)				\
+-	SETUP_OID_RO(oidname, NTPV4_OID, w, x, y, z)
++	netsnmp_register_read_only_instance(			\
++		netsnmp_create_handler_registration(		\
++			"#oidname",				\
++			get_##oidname,				\
++			oidname##_oid,				\
++			OID_LENGTH(oidname##_oid),		\
++			HANDLER_CAN_RONLY))
+ #define NTP_OID_RW(oidname, w, x, y, z)				\
+ 	SETUP_OID_RW(oidname, NTPV4_OID, w, x, y, z)
+ 
+diff -ruN a/sntp/libpkgver/colcomp.c b/sntp/libpkgver/colcomp.c
+--- a/sntp/libpkgver/colcomp.c	2015-05-17 08:43:16.000000000 +0200
++++ b/sntp/libpkgver/colcomp.c	2026-12-03 06:00:28.187758522 +0100
+@@ -33,10 +33,7 @@
+ #endif
+ 
+ 
+-int 
+-colcomp (s1, s2)
+-     register char *s1;
+-     register char *s2;
++int colcomp(char *s1, char *s2)
+ {
+   int hilo = 0;			/* comparison value */
+ 

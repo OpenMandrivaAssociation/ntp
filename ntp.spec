@@ -25,6 +25,10 @@ Source16:       ntpdate.sysconfig
 Source17:	ntpdate.8
 Patch0:		ntp-4.2.8-fix-pthread_detach-check.patch
 Patch1:		ntp-4.2.8p18-c23-pthread.patch
+# C23 rejects K&R colcomp(), the memchr fallback, and MD5 pointer types.
+# OpenSSL 4 hides ASN.1 string members. net-snmp rejects oid arrays
+# declared after a statement.
+Patch2:		ntp-4.2.8p18-c23.patch
 #Patch1:		ntp-4.2.6p1-sleep.patch
 #Patch2:		ntp-4.2.6p4-droproot.patch
 #Patch3:		ntp-4.2.6p1-bcast.patch
